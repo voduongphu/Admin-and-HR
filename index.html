@@ -1,0 +1,149 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quản lý nhân sự</title>
+<meta name="claude:search" content="Ứng dụng quản lý nhân sự: thêm nhân viên, nhập từ Excel, điều chuyển phòng ban, xem hồ sơ và lịch sử công tác. HR employee management app.">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef1f3;--card:#fff;--ink:#17232d;--mute:#5b6b77;--line:#d3dbe0;--acc:#0f5c73;--on:#fff;--hi:#f2b705;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#10181f;--card:#19242d;--ink:#e6edf1;--mute:#9aabb6;--line:#31414d;--acc:#6cc3dc;--on:#08232c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10181f;--card:#19242d;--ink:#e6edf1;--mute:#9aabb6;--line:#31414d;--acc:#6cc3dc;--on:#08232c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Be Vietnam Pro',system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:20px 14px}h1{margin:0;border-left:8px solid var(--hi);padding-left:12px;font-size:26px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;align-items:center}
+button,input,select,textarea,.file{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 11px}
+button,.file{cursor:pointer}.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}button:disabled{opacity:.45;cursor:default}
+.wrap{overflow-x:auto;background:var(--card);border-top:3px solid var(--acc)}table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}.name{border:0;padding:0;background:none;color:var(--acc);font-weight:700;text-decoration:underline}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;width:min(640px,94vw);max-height:88vh;padding:18px}
+dialog::backdrop{background:#0008}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+label.f{display:block;color:var(--mute);font-size:13px}label.f input,label.f textarea{display:block;width:100%;color:var(--ink)}
+dl{margin:0}dt{color:var(--mute);font-size:13px}dd{margin:0;overflow-wrap:anywhere}
+ol{list-style:none;padding:0 0 0 16px;border-left:2px solid var(--acc)}li{margin:0 0 12px;position:relative}li:before{content:"";position:absolute;left:-23px;top:6px;width:12px;height:12px;background:var(--hi);border-radius:50%}
+#att td,#att th{padding:3px;text-align:center;border:1px solid var(--line)}#att td:first-child{text-align:left;padding:3px 8px;position:sticky;left:0;background:var(--card)}#att td button{width:30px;height:28px;padding:0}#att .sun{background:var(--bg)}
+#msg{color:var(--mute);white-space:pre-line}
+[hidden]{display:none!important}nav{display:flex;overflow-x:auto;gap:4px;margin:18px 0;border-bottom:3px solid var(--acc)}nav button{white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:0;padding:10px 18px}nav button[aria-selected=true]{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}#hr.nochk th:first-child,#hr.nochk td:first-child:not([colspan]){display:none}
+</style></head><body><main>
+<h1>Quản lý nhân sự</h1>
+<nav role="tablist"><button role="tab" id="t0" aria-selected="true">Hồ sơ nhân viên</button><button role="tab" id="t1" aria-selected="false">Điều chuyển</button><button role="tab" id="t2" aria-selected="false">Chấm công</button></nav>
+<div class="bar" id="hrbar"><button class="pri need" id="add">Thêm nhân viên</button>
+<label class="file">Nhập từ Excel <input type="file" id="xl" accept=".xlsx,.xls,.csv" class="need" hidden></label>
+<button id="tpl">Sao chép tiêu đề cột mẫu</button></div>
+<div class="bar" id="mvbar" hidden><button class="pri need" id="move">Điều chuyển</button><span>Tích chọn nhân viên trong bảng, hoặc bấm nút để chọn từ danh sách.</span></div>
+<div id="msg" role="status">Đang tải dữ liệu…</div>
+<div class="bar"><input id="q" placeholder="Tìm theo tên hoặc mã NV" aria-label="Tìm kiếm"><select id="fd" aria-label="Lọc bộ phận"></select><span id="count"></span></div>
+<div class="wrap nochk" id="hr"><table><thead><tr><th><input type="checkbox" id="all" aria-label="Chọn tất cả"></th><th>Mã NV</th><th>Họ và tên</th><th>Chức danh</th><th>Bộ phận</th><th>Dự án</th></tr></thead><tbody id="rows"></tbody></table></div>
+<section id="log" hidden><h2>Lịch sử điều chuyển</h2><div class="bar"><button id="delm" disabled>Xóa điều chuyển đã chọn</button></div><div class="wrap"><table id="logt"></table></div></section>
+<section id="cc" hidden><div class="bar"><input type="month" id="month" aria-label="Tháng"><button class="need" id="fill">Chấm đủ công hôm nay</button><button id="copy">Sao chép bảng sang Excel</button></div>
+<p>Bấm vào ô để đổi ký hiệu: X đủ công, ½ nửa công, P nghỉ phép, Ô nghỉ ốm, KL nghỉ không lương.</p><div class="wrap"><table id="att"></table></div></section>
+<dialog id="dlg"></dialog><datalist id="titles"></datalist><datalist id="depts"></datalist>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const F=[['code','Mã số nhân viên'],['name','Họ và tên'],['dob','Ngày sinh','date'],['pob','Nơi sinh'],['cccd','Số CCCD'],['idDate','Ngày cấp','date'],['idPlace','Nơi cấp'],['title','Chức danh'],['dept','Bộ phận'],['proj','Dự án'],['start','Ngày vào làm','date'],['phone','Điện thoại'],['addr','Địa chỉ'],['edu','Trình độ'],['bio','Sơ yếu lý lịch / kinh nghiệm','area']];
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let E={},db=null,ready=false,sel=new Set();
+const key=c=>'e'+[...c.trim().toLowerCase()].map(x=>x.codePointAt(0).toString(36)).join('-');
+const today=()=>new Date().toLocaleDateString('sv');
+const vn=d=>d?d.split('-').reverse().join('/'):'';
+const say=t=>$('#msg').textContent=t;
+async function save(e){const k=key(e.code);if(db)await db.doc('emp/'+k).set(e);E[k]=e;render()}
+const fail=()=>say('Chưa lưu được. Kiểm tra quyền chỉnh sửa và kết nối rồi thử lại.');
+function uniq(f,base=[]){return [...new Set([...base,...Object.values(E).map(e=>e[f])].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'))}
+function shown(){const q=$('#q').value.toLowerCase(),d=$('#fd').value;return Object.entries(E).filter(([,e])=>(e.name+' '+e.code).toLowerCase().includes(q)&&(!d||e.dept===d)).sort((a,b)=>a[1].code.localeCompare(b[1].code,'vi',{numeric:true}))}
+let keep=false;
+function persist(){if(keep)try{localStorage.setItem('qlns',JSON.stringify({E,A}))}catch{say('Không lưu được vào trình duyệt.')}}
+function render(){
+ persist();
+ const d=$('#fd').value,ds=uniq('dept',['Ban Giám đốc','Phòng HCNS','Kho','Xưởng sản xuất']);
+ $('#fd').innerHTML='<option value="">Tất cả bộ phận</option>'+ds.map(x=>`<option>${esc(x)}</option>`).join('');$('#fd').value=d;
+ $('#depts').innerHTML=ds.map(x=>`<option value="${esc(x)}">`).join('');
+ $('#titles').innerHTML=uniq('title',['Giám đốc','Phó giám đốc','Trưởng phòng','Nhân viên HCNS','Nhân viên kho','Thợ hàn','Thợ lắp']).map(x=>`<option value="${esc(x)}">`).join('');
+ const l=shown();
+ $('#rows').innerHTML=l.map(([k,e])=>`<tr><td><input type="checkbox" data-c="${k}" aria-label="Chọn ${esc(e.name)}" ${sel.has(k)?'checked':''}></td><td>${esc(e.code)}</td><td><button class="name" data-v="${k}">${esc(e.name)}</button></td><td>${esc(e.title)}</td><td>${esc(e.dept)}</td><td>${esc(e.proj)}</td></tr>`).join('')||'<tr><td colspan="6">Chưa có nhân viên phù hợp. Bấm “Thêm nhân viên” hoặc “Nhập từ Excel”.</td></tr>';
+ $('#count').textContent=l.length+' nhân viên';
+ const log=Object.entries(E).flatMap(([k,e])=>(e.hist||[]).map((h,i)=>isMove(h,i)?{...h,id:k+'|'+i,who:e.code+' '+e.name}:null).filter(Boolean)).sort((a,b)=>b.date.localeCompare(a.date));
+ $('#delm').disabled=!ready||!logSel.size;$('#delm').textContent='Xóa điều chuyển đã chọn'+(logSel.size?` (${logSel.size})`:'');delete $('#delm').dataset.sure;
+ $('#logt').innerHTML='<tr><th>Chọn</th><th>Ngày hiệu lực</th><th>Nhân viên</th><th>Bộ phận mới</th><th>Dự án</th><th>Lý do / số quyết định</th></tr>'+(log.map(h=>`<tr><td><input type="checkbox" data-l="${h.id}" aria-label="Chọn điều chuyển của ${esc(h.who)}" ${logSel.has(h.id)?'checked':''}></td><td>${vn(h.date)}</td><td>${esc(h.who)}</td><td>${esc(h.dept)}</td><td>${esc(h.proj)}</td><td>${esc(h.note)}</td></tr>`).join('')||'<tr><td colspan="6">Chưa có lần điều chuyển nào.</td></tr>');
+ $('#move').textContent='Điều chuyển'+(sel.size?` (${sel.size})`:'');
+ document.querySelectorAll('.need').forEach(b=>b.disabled=!ready);renderAtt();
+}
+let A={},Q={};const CODES=['','X','½','P','Ô','KL'];
+function attRows(){const m=$('#month').value,[y,mo]=m.split('-').map(Number),days=[...Array(new Date(y,mo,0).getDate())].map((_,i)=>i+1);
+ return {m,days,sun:d=>new Date(y,mo-1,d).getDay()===0,list:shown().map(([k,e])=>{const v=A[m+'_'+k]?.d||{},a=Object.values(v),n=c=>a.filter(x=>x===c).length;return {k,e,v,sum:[n('X')+n('½')/2,n('P'),n('Ô'),n('KL')]}})}}
+function renderAtt(){if(!$('#month').value)return;const {days,sun,list}=attRows();
+ $('#att').innerHTML=`<tr><th>Nhân viên</th>${days.map(d=>`<th class="${sun(d)?'sun':''}">${d}</th>`).join('')}<th>Công</th><th>P</th><th>Ô</th><th>KL</th></tr>`+(list.map(r=>`<tr><td>${esc(r.e.code)} ${esc(r.e.name)}</td>${days.map(d=>`<td class="${sun(d)?'sun':''}"><button data-a="${r.k}" data-day="${d}" aria-label="${esc(r.e.name)} ngày ${d}">${esc(r.v[d])}</button></td>`).join('')}${r.sum.map(x=>`<td><b>${x}</b></td>`).join('')}</tr>`).join('')||`<tr><td colspan="${days.length+5}">Chưa có nhân viên để chấm công.</td></tr>`)}
+function mark(k,day,val){const m=$('#month').value,id=m+'_'+k,n={m,k,d:{...(A[id]?.d||{}),[day]:val}};A[id]=n;persist();renderAtt();
+ if(db)Q[id]=(Q[id]||Promise.resolve()).then(()=>db.doc('att/'+id).set(n)).catch(()=>say('Chưa lưu được chấm công. Kiểm tra quyền chỉnh sửa và kết nối.'))}
+const isMove=(h,i)=>i>0&&h.note!=='Đổi chức danh';
+function place(e,hist){const moves=hist.filter(isMove).sort((a,b)=>a.date.localeCompare(b.date));
+ const at=d=>moves.filter(m=>m.date<=d).pop()||hist[0];
+ hist=hist.map((h,i)=>i&&!isMove(h,i)?{...h,dept:at(h.date).dept,proj:at(h.date).proj}:h);
+ const c=moves[moves.length-1]||hist[0];return {...e,dept:c.dept,proj:c.proj,hist}}
+function open_dup(text){const d=document.createElement('dialog');d.innerHTML='<p style="white-space:pre-line"></p><button class="pri">Đã hiểu</button>';d.firstChild.textContent=text;document.body.append(d);d.onclose=()=>{d.remove();$('#dlg [name=date]')?.focus()};d.lastChild.onclick=()=>d.close();d.showModal()}
+let logSel=new Set();
+async function delMoves(btn){if(!btn.dataset.sure){btn.dataset.sure=1;btn.textContent=`Bấm lần nữa để xóa ${logSel.size} lần điều chuyển`;return}
+ btn.disabled=true;const by={};logSel.forEach(x=>{const [k,i]=x.split('|');(by[k]||=new Set).add(+i)});
+ try{for(const k in by){const e=E[k];await save(place(e,e.hist.filter((h,i)=>!by[k].has(i))))}say('Đã xóa điều chuyển và cập nhật lại bộ phận, dự án hiện tại.')}catch{fail()}
+ logSel.clear();render()}
+function tab(n){$('#hrbar').hidden=n!==0;$('#mvbar').hidden=$('#log').hidden=n!==1;$('#cc').hidden=n!==2;$('#hr').hidden=n===2;$('#hr').classList.toggle('nochk',n!==1);[0,1,2].forEach(i=>$('#t'+i).setAttribute('aria-selected',i===n))}
+function pick(){const l=shown();open_(`<h2>Chọn nhân viên cần điều chuyển</h2><form>${l.map(([k,e])=>`<p><label><input type="checkbox" value="${k}"> ${esc(e.code)} ${esc(e.name)}, ${esc(e.dept)||'chưa phân bộ phận'}</label></p>`).join('')||'<p>Chưa có nhân viên. Hãy thêm nhân viên trước.</p>'}${actions('Tiếp tục')}</form>`);
+ $('#dlg form').onsubmit=ev=>{ev.preventDefault();const ks=[...ev.target.querySelectorAll(':checked')].map(x=>x.value);if(!ks.length)return $('#err').textContent='Hãy chọn ít nhất một nhân viên.';move(ks)}}
+function open_(html){const d=$('#dlg');d.innerHTML=html+'<p id="err" role="alert"></p>';if(!d.open)d.showModal()}
+const input=([k,n,t],v='',extra='')=>`<label class="f">${n}${t==='area'?`<textarea name="${k}" rows="3">${esc(v)}</textarea>`:`<input name="${k}" type="${t||'text'}" value="${esc(v)}" ${k==='title'?'list="titles"':k==='dept'?'list="depts"':''} ${extra}>`}</label>`;
+const values=()=>Object.fromEntries([...$('#dlg form').elements].filter(x=>x.name).map(x=>[x.name,x.value.trim()]));
+const actions=t=>`<div class="bar"><button class="pri">${t}</button><button type="button" data-x>Đóng</button></div>`;
+function edit(k){const e=E[k]||{};
+ open_(`<h2>${k?'Sửa hồ sơ':'Thêm nhân viên'}</h2><form><div class="grid">${F.map(f=>input(f,e[f[0]],k&&['code','dept','proj'].includes(f[0])?'readonly':'')).join('')}</div>${actions('Lưu hồ sơ')}</form>`);
+ $('#dlg form').onsubmit=async ev=>{ev.preventDefault();const v=values();
+  const m=!v.code||!v.name?'Cần nhập mã số và họ tên.':!k&&E[key(v.code)]?'Mã số nhân viên này đã tồn tại.':v.cccd&&!/^\d{12}$/.test(v.cccd)?'CCCD phải gồm đúng 12 chữ số.':'';
+  if(m)return $('#err').textContent=m;
+  const n={...e,...v};n.hist=e.hist||[{date:v.start||today(),dept:v.dept,proj:v.proj,title:v.title,note:'Tiếp nhận'}];
+  if(k&&v.title!==e.title)n.hist=[...n.hist,{date:today(),dept:e.dept,proj:e.proj,title:v.title,note:'Đổi chức danh'}];
+  try{await save(n);view(key(n.code))}catch{fail();$('#err').textContent=$('#msg').textContent}}
+}
+function view(k){const e=E[k];if(!e)return;
+ open_(`<h2>${esc(e.name)}</h2><h3>Sơ yếu lý lịch</h3><dl class="grid">${F.map(([f,n,t])=>`<div><dt>${n}</dt><dd>${esc(t==='date'?vn(e[f]):e[f])||'Chưa có'}</dd></div>`).join('')}</dl><h3>Phòng ban, dự án đã làm</h3><ol>${[...(e.hist||[])].sort((a,b)=>b.date.localeCompare(a.date)).map(h=>`<li><b>${vn(h.date)}: ${esc(h.dept)||'Chưa phân bộ phận'}</b><br>${h.proj?'Dự án '+esc(h.proj)+'. ':''}${esc(h.title)}<br>${esc(h.note)}</li>`).join('')}</ol><div class="bar"><button class="pri" data-e="${k}">Sửa hồ sơ</button><button data-m="${k}">Điều chuyển</button><button data-d="${k}">Xóa</button><button data-x>Đóng</button></div>`);
+}
+function move(ks){
+ open_(`<h2>Điều chuyển ${ks.length} nhân viên</h2><form><div class="grid">${input(['dept','Bộ phận mới'],'','required')}${input(['proj','Dự án mới (nếu có)'])}${input(['date','Ngày hiệu lực','date'],today(),'required')}${input(['note','Lý do / số quyết định'])}</div>${actions('Xác nhận điều chuyển')}</form>`);
+ $('#dlg form').onsubmit=async ev=>{ev.preventDefault();const v=values();let n=0;
+  const dup=ks.flatMap(k=>{const h=(E[k].hist||[]).find((h,i)=>isMove(h,i)&&h.date===v.date);return h?[`${E[k].code} ${E[k].name}: đã chuyển đến ${h.dept}${h.proj?', dự án '+h.proj:''}`]:[]});
+  if(dup.length){$('#err').style.whiteSpace='pre-line';$('#err').textContent=`Chưa lưu. Mỗi nhân viên chỉ được điều chuyển một lần trong ngày ${vn(v.date)}:\n${dup.join('\n')}`;
+   open_dup(`Ngày ${vn(v.date)} đã có điều chuyển:\n${dup.join('\n')}\n\nBấm “Đã hiểu” rồi nhập lại ngày khác, hoặc xóa lần điều chuyển cũ nếu nhập nhầm.`);return}
+  ev.submitter.disabled=true;
+  try{for(const k of ks){const e=E[k];await save(place(e,[...(e.hist||[]),{...v,title:e.title,note:v.note||'Điều chuyển'}]));n++}sel.clear();say(`Đã điều chuyển ${n} nhân viên.`)}catch{fail()}
+  $('#dlg').close();render()}
+}
+function toDate(v){if(v instanceof Date){const d=new Date(v.getTime()+432e5);return d.toISOString().slice(0,10)}
+ const s=String(v).trim(),m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return /^\d{4}-\d\d-\d\d$/.test(s)?s:''}
+$('#xl').onchange=async ev=>{const file=ev.target.files[0];if(!file)return;let ok=0,skip=[];
+ try{const wb=XLSX.read(await file.arrayBuffer(),{cellDates:true,raw:/\.csv$/i.test(file.name),codepage:65001});
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+  for(const [i,r] of rows.entries()){const low=Object.fromEntries(Object.entries(r).map(([a,b])=>[a.trim().toLowerCase().normalize(),b]));
+   const e={};F.forEach(([k,n,t])=>{const v=low[n.toLowerCase().normalize()]??'';e[k]=t==='date'?toDate(v):String(v).trim()});
+   if(/^\d{11}$/.test(e.cccd))e.cccd='0'+e.cccd;
+   if(!e.code||!e.name||E[key(e.code)]){skip.push(i+2);continue}
+   e.hist=[{date:e.start||today(),dept:e.dept,proj:e.proj,title:e.title,note:'Nhập từ Excel'}];
+   say(`Đang nhập dòng ${i+2}…`);await save(e);ok++}
+  say(`Đã nhập ${ok} nhân viên.`+(skip.length?` Bỏ qua dòng ${skip.join(', ')} (thiếu mã/họ tên hoặc trùng mã).`:''))
+ }catch{say(`Đã nhập ${ok} nhân viên rồi dừng do lỗi. Kiểm tra file và quyền chỉnh sửa.`)}ev.target.value=''};
+$('#tpl').onclick=async()=>{const t=F.map(f=>f[1]).join('\t');try{await navigator.clipboard.writeText(t);say('Đã sao chép. Dán vào ô A1 của Excel.')}catch{say('Đặt các tiêu đề này ở dòng 1:\n'+F.map(f=>f[1]).join(', '))}};
+$('#add').onclick=()=>edit();$('#move').onclick=()=>sel.size?move([...sel]):pick();
+$('#month').value=today().slice(0,7);$('#month').onchange=renderAtt;[0,1,2].forEach(i=>$('#t'+i).onclick=()=>tab(i));
+$('#fill').onclick=()=>{const t=today(),day=+t.slice(8);$('#month').value=t.slice(0,7);renderAtt();attRows().list.forEach(r=>{if(!r.v[day])mark(r.k,day,'X')})};
+$('#copy').onclick=async()=>{const {days,list}=attRows(),t=[['Mã NV','Họ và tên',...days,'Công','Phép','Ốm','Không lương'],...list.map(r=>[r.e.code,r.e.name,...days.map(d=>r.v[d]||''),...r.sum])].map(x=>x.map(c=>String(c).replace(/^[=+@-]/,"'$&").replace(/\s+/g,' ')).join('\t')).join('\n');try{await navigator.clipboard.writeText(t);say('Đã sao chép bảng chấm công. Dán vào Excel.')}catch{say('Trình duyệt không cho sao chép.')}};$('#q').oninput=$('#fd').onchange=render;
+$('#all').onchange=ev=>{shown().forEach(([k])=>ev.target.checked?sel.add(k):sel.delete(k));render()};
+document.onclick=async ev=>{const t=ev.target,d=t.dataset;
+ if(d.a){const day=d.day,v=A[$('#month').value+'_'+d.a]?.d?.[day]||'';mark(d.a,day,CODES[(CODES.indexOf(v)+1)%CODES.length]);document.querySelector(`[data-a="${d.a}"][data-day="${day}"]`)?.focus()}
+ if(d.l){t.checked?logSel.add(d.l):logSel.delete(d.l);render()}
+ if(t.id==='delm')delMoves(t);
+ if(d.c){t.checked?sel.add(d.c):sel.delete(d.c);render()}
+ if(d.v)view(d.v);if(d.e)edit(d.e);if(d.m)move([d.m]);if('x'in d)$('#dlg').close();
+ if(d.d){if(!d.sure){d.sure=1;t.textContent='Bấm lần nữa để xóa';return}
+  try{if(db)await db.doc('emp/'+d.d).delete();delete E[d.d];sel.delete(d.d);$('#dlg').close();render()}catch{$('#err').textContent='Chưa xóa được. Thử lại.'}}};
+render();
+(async()=>{db=window.claude?await claude.use('db'):null;
+ if(!db){try{const x=JSON.parse(localStorage.getItem('qlns'))||{};E=x.E||{};A=x.A||{};keep=true;say('Dữ liệu được lưu trên trình duyệt của máy này.')}catch{say('Không đọc được dữ liệu đã lưu, thay đổi mới sẽ không được lưu.')}ready=true;return render()}
+ db.collection('att').onSnapshot(s=>{s.docs.forEach(x=>A[x.id]=x.data());renderAtt()},()=>say('Không đọc được chấm công.'));
+ db.collection('emp').onSnapshot(s=>{E=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));ready=true;say('');render()},()=>say('Không đọc được dữ liệu. Bạn có thể chưa có quyền xem.'))})();
+</script></body></html>
