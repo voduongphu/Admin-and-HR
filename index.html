@@ -23,6 +23,26 @@ ol{list-style:none;padding:0 0 0 16px;border-left:2px solid var(--acc)}li{margin
 #msg{color:var(--mute);white-space:pre-line}
 [hidden]{display:none!important}nav{display:flex;overflow-x:auto;gap:4px;margin:18px 0;border-bottom:3px solid var(--acc)}nav button{white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:0;padding:10px 18px}nav button[aria-selected=true]{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}#hr.nochk th:first-child,#hr.nochk td:first-child:not([colspan]){display:none}
 #login{max-width:360px;margin:8vh auto;padding:0 14px}#login form{display:grid;gap:10px;background:var(--card);padding:22px;border-top:4px solid var(--acc)}
+input,select,textarea{max-width:100%}
+@media(min-width:900px){main{max-width:1600px;padding:24px 28px 24px 248px}
+nav{position:fixed;left:0;top:0;bottom:0;width:220px;flex-direction:column;margin:0;padding:24px 12px;background:var(--card);border:0;border-right:1px solid var(--line);overflow:auto}
+nav button{text-align:left;border:0;border-radius:8px;padding:12px 14px}
+th,td{padding:11px 14px}tbody tr:hover{background:var(--bg)}#q{min-width:340px}dialog{width:min(820px,90vw)}}
+@media(max-width:699px){main{padding:14px 12px calc(84px + env(safe-area-inset-bottom,0px))}h1{font-size:21px}
+button,input,select,textarea,.file{font-size:16px;min-height:44px}input[type=checkbox]{min-height:0;width:22px;height:22px}button.name{min-height:0}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;gap:0;background:var(--card);border:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;white-space:normal;border:0;border-radius:0;padding:8px 2px;font-size:13px;min-height:56px}
+#q,#fd{width:100%}#hrbar>*,#uf>*{flex:1 1 100%;text-align:center}
+#hr,#log .wrap,#us .wrap{background:none;border:0}
+#hr table,#hr tbody,#hr tr,#hr td,#logt,#logt tbody,#logt tr,#logt td,#ut,#ut tbody,#ut tr,#ut td{display:block;width:100%;white-space:normal}
+#hr thead,#logt tr:first-child,#ut tr:first-child{display:none}
+#hr tr,#logt tr,#ut tr{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;margin-bottom:10px;padding:6px 0}
+#hr td,#logt td,#ut td{border:0;padding:3px 12px}
+#rows td:nth-child(2):before{content:"Mã NV: "}#rows td:nth-child(4):before{content:"Chức danh: "}#rows td:nth-child(5):before{content:"Bộ phận: "}#rows td:nth-child(6):before{content:"Dự án: "}
+#logt td:nth-child(2):before{content:"Ngày: "}#logt td:nth-child(4):before{content:"Bộ phận mới: "}#logt td:nth-child(5):before{content:"Dự án: "}#logt td:nth-child(6):before{content:"Lý do: "}
+#ut td:nth-child(2):before{content:"Quyền: "}#ut td:nth-child(3):before{content:"Trạng thái: "}
+#att td:first-child{max-width:120px;min-width:120px;white-space:normal;font-size:13px}#att td button{min-height:38px;width:36px;font-size:14px}
+dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}}
 </style></head><body><section id="login"><form id="lf"><h1>Quản lý nhân sự</h1><label class="f">Tên đăng nhập<input name="u" autocomplete="username" required></label><label class="f">Mật khẩu<input name="p" type="password" autocomplete="current-password" required></label><button class="pri">Đăng nhập</button></form>
 <form id="pf" hidden><h2>Đổi mật khẩu</h2><label class="f">Mật khẩu hiện tại<input name="o" type="password" required></label><label class="f">Mật khẩu mới (từ 8 ký tự)<input name="n" type="password" minlength="8" autocomplete="new-password" required></label><label class="f">Nhập lại mật khẩu mới<input name="r" type="password" required></label><button class="pri">Lưu mật khẩu</button><button type="button" id="pcancel">Hủy</button></form><p id="lerr" role="alert"></p></section>
 <main hidden>
