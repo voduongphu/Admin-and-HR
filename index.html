@@ -22,9 +22,13 @@ ol{list-style:none;padding:0 0 0 16px;border-left:2px solid var(--acc)}li{margin
 #att td,#att th{padding:3px;text-align:center;border:1px solid var(--line)}#att td:first-child{text-align:left;padding:3px 8px;position:sticky;left:0;background:var(--card)}#att td button{width:30px;height:28px;padding:0}#att .sun{background:var(--bg)}
 #msg{color:var(--mute);white-space:pre-line}
 [hidden]{display:none!important}nav{display:flex;overflow-x:auto;gap:4px;margin:18px 0;border-bottom:3px solid var(--acc)}nav button{white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:0;padding:10px 18px}nav button[aria-selected=true]{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}#hr.nochk th:first-child,#hr.nochk td:first-child:not([colspan]){display:none}
-</style></head><body><main>
+#login{max-width:360px;margin:8vh auto;padding:0 14px}#login form{display:grid;gap:10px;background:var(--card);padding:22px;border-top:4px solid var(--acc)}
+</style></head><body><section id="login"><form id="lf"><h1>Quản lý nhân sự</h1><label class="f">Tên đăng nhập<input name="u" autocomplete="username" required></label><label class="f">Mật khẩu<input name="p" type="password" autocomplete="current-password" required></label><button class="pri">Đăng nhập</button></form>
+<form id="pf" hidden><h2>Đổi mật khẩu</h2><label class="f">Mật khẩu hiện tại<input name="o" type="password" required></label><label class="f">Mật khẩu mới (từ 8 ký tự)<input name="n" type="password" minlength="8" autocomplete="new-password" required></label><label class="f">Nhập lại mật khẩu mới<input name="r" type="password" required></label><button class="pri">Lưu mật khẩu</button><button type="button" id="pcancel">Hủy</button></form><p id="lerr" role="alert"></p></section>
+<main hidden>
 <h1>Quản lý nhân sự</h1>
-<nav role="tablist"><button role="tab" id="t0" aria-selected="true">Hồ sơ nhân viên</button><button role="tab" id="t1" aria-selected="false">Điều chuyển</button><button role="tab" id="t2" aria-selected="false">Chấm công</button></nav>
+<div class="bar"><span id="who"></span><button id="cpw">Đổi mật khẩu</button><button id="out">Đăng xuất</button></div>
+<nav role="tablist"><button role="tab" id="t0" aria-selected="true">Hồ sơ nhân viên</button><button role="tab" id="t1" aria-selected="false">Điều chuyển</button><button role="tab" id="t2" aria-selected="false">Chấm công</button><button role="tab" id="t3" aria-selected="false" hidden>Người dùng</button></nav>
 <div class="bar" id="hrbar"><button class="pri need" id="add">Thêm nhân viên</button>
 <label class="file">Nhập từ Excel <input type="file" id="xl" accept=".xlsx,.xls,.csv" class="need" hidden></label>
 <button id="tpl">Sao chép tiêu đề cột mẫu</button></div>
@@ -35,9 +39,11 @@ ol{list-style:none;padding:0 0 0 16px;border-left:2px solid var(--acc)}li{margin
 <section id="log" hidden><h2>Lịch sử điều chuyển</h2><div class="bar"><button id="delm" disabled>Xóa điều chuyển đã chọn</button></div><div class="wrap"><table id="logt"></table></div></section>
 <section id="cc" hidden><div class="bar"><input type="month" id="month" aria-label="Tháng"><button class="need" id="fill">Chấm đủ công hôm nay</button><button id="copy">Sao chép bảng sang Excel</button></div>
 <p>Bấm vào ô để đổi ký hiệu: X đủ công, ½ nửa công, P nghỉ phép, Ô nghỉ ốm, KL nghỉ không lương.</p><div class="wrap"><table id="att"></table></div></section>
+<section id="us" hidden><form id="uf" class="bar"><input name="u" placeholder="Tên đăng nhập" aria-label="Tên đăng nhập" minlength="3" autocomplete="off" required><input name="p" type="password" placeholder="Mật khẩu (từ 8 ký tự)" aria-label="Mật khẩu" minlength="8" autocomplete="new-password" required><select name="r" aria-label="Quyền"><option value="user">Người dùng</option><option value="admin">Quản trị</option></select><button class="pri">Tạo người dùng</button></form><div class="wrap"><table id="ut"></table></div></section>
 <dialog id="dlg"></dialog><datalist id="titles"></datalist><datalist id="depts"></datalist>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="config.js"></script>
 <script>
 const F=[['code','Mã số nhân viên'],['name','Họ và tên'],['dob','Ngày sinh','date'],['pob','Nơi sinh'],['cccd','Số CCCD'],['idDate','Ngày cấp','date'],['idPlace','Nơi cấp'],['title','Chức danh'],['dept','Bộ phận'],['proj','Dự án'],['start','Ngày vào làm','date'],['phone','Điện thoại'],['addr','Địa chỉ'],['edu','Trình độ'],['bio','Sơ yếu lý lịch / kinh nghiệm','area']];
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -50,10 +56,7 @@ async function save(e){const k=key(e.code);if(db)await db.doc('emp/'+k).set(e);E
 const fail=()=>say('Chưa lưu được. Kiểm tra quyền chỉnh sửa và kết nối rồi thử lại.');
 function uniq(f,base=[]){return [...new Set([...base,...Object.values(E).map(e=>e[f])].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'))}
 function shown(){const q=$('#q').value.toLowerCase(),d=$('#fd').value;return Object.entries(E).filter(([,e])=>(e.name+' '+e.code).toLowerCase().includes(q)&&(!d||e.dept===d)).sort((a,b)=>a[1].code.localeCompare(b[1].code,'vi',{numeric:true}))}
-let keep=false;
-function persist(){if(keep)try{localStorage.setItem('qlns',JSON.stringify({E,A}))}catch{say('Không lưu được vào trình duyệt.')}}
 function render(){
- persist();
  const d=$('#fd').value,ds=uniq('dept',['Ban Giám đốc','Phòng HCNS','Kho','Xưởng sản xuất']);
  $('#fd').innerHTML='<option value="">Tất cả bộ phận</option>'+ds.map(x=>`<option>${esc(x)}</option>`).join('');$('#fd').value=d;
  $('#depts').innerHTML=ds.map(x=>`<option value="${esc(x)}">`).join('');
@@ -72,7 +75,7 @@ function attRows(){const m=$('#month').value,[y,mo]=m.split('-').map(Number),day
  return {m,days,sun:d=>new Date(y,mo-1,d).getDay()===0,list:shown().map(([k,e])=>{const v=A[m+'_'+k]?.d||{},a=Object.values(v),n=c=>a.filter(x=>x===c).length;return {k,e,v,sum:[n('X')+n('½')/2,n('P'),n('Ô'),n('KL')]}})}}
 function renderAtt(){if(!$('#month').value)return;const {days,sun,list}=attRows();
  $('#att').innerHTML=`<tr><th>Nhân viên</th>${days.map(d=>`<th class="${sun(d)?'sun':''}">${d}</th>`).join('')}<th>Công</th><th>P</th><th>Ô</th><th>KL</th></tr>`+(list.map(r=>`<tr><td>${esc(r.e.code)} ${esc(r.e.name)}</td>${days.map(d=>`<td class="${sun(d)?'sun':''}"><button data-a="${r.k}" data-day="${d}" aria-label="${esc(r.e.name)} ngày ${d}">${esc(r.v[d])}</button></td>`).join('')}${r.sum.map(x=>`<td><b>${x}</b></td>`).join('')}</tr>`).join('')||`<tr><td colspan="${days.length+5}">Chưa có nhân viên để chấm công.</td></tr>`)}
-function mark(k,day,val){const m=$('#month').value,id=m+'_'+k,n={m,k,d:{...(A[id]?.d||{}),[day]:val}};A[id]=n;persist();renderAtt();
+function mark(k,day,val){const m=$('#month').value,id=m+'_'+k,n={m,k,d:{...(A[id]?.d||{}),[day]:val}};A[id]=n;renderAtt();
  if(db)Q[id]=(Q[id]||Promise.resolve()).then(()=>db.doc('att/'+id).set(n)).catch(()=>say('Chưa lưu được chấm công. Kiểm tra quyền chỉnh sửa và kết nối.'))}
 const isMove=(h,i)=>i>0&&h.note!=='Đổi chức danh';
 function place(e,hist){const moves=hist.filter(isMove).sort((a,b)=>a.date.localeCompare(b.date));
@@ -85,7 +88,7 @@ async function delMoves(btn){if(!btn.dataset.sure){btn.dataset.sure=1;btn.textCo
  btn.disabled=true;const by={};logSel.forEach(x=>{const [k,i]=x.split('|');(by[k]||=new Set).add(+i)});
  try{for(const k in by){const e=E[k];await save(place(e,e.hist.filter((h,i)=>!by[k].has(i))))}say('Đã xóa điều chuyển và cập nhật lại bộ phận, dự án hiện tại.')}catch{fail()}
  logSel.clear();render()}
-function tab(n){$('#hrbar').hidden=n!==0;$('#mvbar').hidden=$('#log').hidden=n!==1;$('#cc').hidden=n!==2;$('#hr').hidden=n===2;$('#hr').classList.toggle('nochk',n!==1);[0,1,2].forEach(i=>$('#t'+i).setAttribute('aria-selected',i===n))}
+function tab(n){$('#hrbar').hidden=n!==0;$('#mvbar').hidden=$('#log').hidden=n!==1;$('#cc').hidden=n!==2;$('#hr').hidden=n>1;$('#us').hidden=n!==3;$('#q').parentNode.hidden=n===3;$('#hr').classList.toggle('nochk',n!==1);[0,1,2,3].forEach(i=>$('#t'+i).setAttribute('aria-selected',i===n))}
 function pick(){const l=shown();open_(`<h2>Chọn nhân viên cần điều chuyển</h2><form>${l.map(([k,e])=>`<p><label><input type="checkbox" value="${k}"> ${esc(e.code)} ${esc(e.name)}, ${esc(e.dept)||'chưa phân bộ phận'}</label></p>`).join('')||'<p>Chưa có nhân viên. Hãy thêm nhân viên trước.</p>'}${actions('Tiếp tục')}</form>`);
  $('#dlg form').onsubmit=ev=>{ev.preventDefault();const ks=[...ev.target.querySelectorAll(':checked')].map(x=>x.value);if(!ks.length)return $('#err').textContent='Hãy chọn ít nhất một nhân viên.';move(ks)}}
 function open_(html){const d=$('#dlg');d.innerHTML=html+'<p id="err" role="alert"></p>';if(!d.open)d.showModal()}
@@ -129,7 +132,7 @@ $('#xl').onchange=async ev=>{const file=ev.target.files[0];if(!file)return;let o
  }catch{say(`Đã nhập ${ok} nhân viên rồi dừng do lỗi. Kiểm tra file và quyền chỉnh sửa.`)}ev.target.value=''};
 $('#tpl').onclick=async()=>{const t=F.map(f=>f[1]).join('\t');try{await navigator.clipboard.writeText(t);say('Đã sao chép. Dán vào ô A1 của Excel.')}catch{say('Đặt các tiêu đề này ở dòng 1:\n'+F.map(f=>f[1]).join(', '))}};
 $('#add').onclick=()=>edit();$('#move').onclick=()=>sel.size?move([...sel]):pick();
-$('#month').value=today().slice(0,7);$('#month').onchange=renderAtt;[0,1,2].forEach(i=>$('#t'+i).onclick=()=>tab(i));
+$('#month').value=today().slice(0,7);$('#month').onchange=renderAtt;[0,1,2,3].forEach(i=>$('#t'+i).onclick=()=>{tab(i);(i===3?users():load()).catch(e=>say(e.message))});
 $('#fill').onclick=()=>{const t=today(),day=+t.slice(8);$('#month').value=t.slice(0,7);renderAtt();attRows().list.forEach(r=>{if(!r.v[day])mark(r.k,day,'X')})};
 $('#copy').onclick=async()=>{const {days,list}=attRows(),t=[['Mã NV','Họ và tên',...days,'Công','Phép','Ốm','Không lương'],...list.map(r=>[r.e.code,r.e.name,...days.map(d=>r.v[d]||''),...r.sum])].map(x=>x.map(c=>String(c).replace(/^[=+@-]/,"'$&").replace(/\s+/g,' ')).join('\t')).join('\n');try{await navigator.clipboard.writeText(t);say('Đã sao chép bảng chấm công. Dán vào Excel.')}catch{say('Trình duyệt không cho sao chép.')}};$('#q').oninput=$('#fd').onchange=render;
 $('#all').onchange=ev=>{shown().forEach(([k])=>ev.target.checked?sel.add(k):sel.delete(k));render()};
@@ -142,8 +145,30 @@ document.onclick=async ev=>{const t=ev.target,d=t.dataset;
  if(d.d){if(!d.sure){d.sure=1;t.textContent='Bấm lần nữa để xóa';return}
   try{if(db)await db.doc('emp/'+d.d).delete();delete E[d.d];sel.delete(d.d);$('#dlg').close();render()}catch{$('#err').textContent='Chưa xóa được. Thử lại.'}}};
 render();
-(async()=>{db=window.claude?await claude.use('db'):null;
- if(!db){try{const x=JSON.parse(localStorage.getItem('qlns'))||{};E=x.E||{};A=x.A||{};keep=true;say('Dữ liệu được lưu trên trình duyệt của máy này.')}catch{say('Không đọc được dữ liệu đã lưu, thay đổi mới sẽ không được lưu.')}ready=true;return render()}
- db.collection('att').onSnapshot(s=>{s.docs.forEach(x=>A[x.id]=x.data());renderAtt()},()=>say('Không đọc được chấm công.'));
- db.collection('emp').onSnapshot(s=>{E=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));ready=true;say('');render()},()=>say('Không đọc được dữ liệu. Bạn có thể chưa có quyền xem.'))})();
+let token='',me=null;
+const store={get:()=>{try{return sessionStorage.getItem('qlns')}catch{return null}},set:v=>{try{v?sessionStorage.setItem('qlns',v):sessionStorage.removeItem('qlns')}catch{}}};
+async function rpc(fn,args){
+ if(typeof SUPABASE_URL==='undefined'||SUPABASE_URL.includes('MA-DU-AN'))throw Error('Chưa cấu hình Supabase trong config.js');
+ const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
+ const t=await r.text(),j=t?JSON.parse(t):null;
+ if(!r.ok){if(j?.message==='PHIEN'){store.set('');location.reload()}throw Error(j?.message||'Lỗi máy chủ')}return j}
+const cloud={doc:path=>{const [p_col,p_id]=path.split('/');return {set:p_data=>rpc('app_save',{p_token:token,p_col,p_id,p_data}),delete:()=>rpc('app_delete',{p_token:token,p_col,p_id})}}};
+async function load(){await Promise.all(Object.values(Q));const x=await rpc('app_load',{p_token:token});E=x.emp;A=x.att;logSel.clear();ready=true;say('');render()}
+async function users(){const l=await rpc('app_user_list',{p_token:token});$('#ut').innerHTML='<tr><th>Tên đăng nhập</th><th>Quyền</th><th>Trạng thái</th><th>Thao tác</th></tr>'+l.map(u=>`<tr><td>${esc(u.username)}</td><td>${u.role==='admin'?'Quản trị':'Người dùng'}</td><td>${u.active?'Đang dùng':'Đã khóa'}</td><td>${u.username===me.username?'Tài khoản của bạn':`<button data-lock="${u.id}" data-on="${u.active?'':'1'}">${u.active?'Khóa':'Mở khóa'}</button> <button data-reset="${u.id}">Đặt lại mật khẩu</button>`}</td></tr>`).join('')}
+function show(screen){$('main').hidden=screen!=='main';$('#login').hidden=screen==='main';$('#lf').hidden=screen!=='login';$('#pf').hidden=screen!=='pw';$('#pcancel').hidden=!!me?.must_change;$('#lerr').textContent=''}
+async function enter(){db=cloud;token=me.token;store.set(JSON.stringify(me));if(me.must_change){show('pw');$('#lerr').textContent='Hãy đổi mật khẩu mặc định trước khi sử dụng.';return}
+ $('#who').textContent='Xin chào, '+me.username;$('#t3').hidden=me.role!=='admin';show('main');await load()}
+const submit=(id,fn)=>$(id).onsubmit=async ev=>{ev.preventDefault();const f=ev.target,b=ev.submitter;b.disabled=true;const out=id==='#uf'?say:t=>$('#lerr').textContent=t;out('');try{await fn(f.elements,f)}catch(e){out(e.message)}b.disabled=false};
+submit('#lf',async(v,f)=>{const x=await rpc('app_login',{p_user:v.u.value,p_pass:v.p.value});if(x.error)throw Error(x.error);me=x;f.reset();await enter()});
+submit('#pf',async(v,f)=>{if(v.n.value!==v.r.value)throw Error('Hai mật khẩu mới không khớp.');await rpc('app_password',{p_token:me.token,p_old:v.o.value,p_new:v.n.value});me.must_change=false;f.reset();await enter()});
+submit('#uf',async(v,f)=>{await rpc('app_user_create',{p_token:token,p_user:v.u.value,p_pass:v.p.value,p_role:v.r.value});f.reset();await users();say('Đã tạo người dùng.')});
+$('#ut').onclick=async ev=>{const d=ev.target.dataset;try{
+ if(d.lock){await rpc('app_user_update',{p_token:token,p_id:+d.lock,p_active:!!d.on,p_pass:null});await users()}
+ if(d.reset){open_(`<h2>Đặt lại mật khẩu</h2><form>${input(['np','Mật khẩu tạm (từ 8 ký tự)','password'],'','required minlength="8"')}${actions('Đặt lại')}</form>`);
+  $('#dlg form').onsubmit=async e=>{e.preventDefault();try{await rpc('app_user_update',{p_token:token,p_id:+d.reset,p_active:true,p_pass:values().np});$('#dlg').close();say('Đã đặt lại mật khẩu.')}catch(x){$('#err').textContent=x.message}}}
+}catch(e){say(e.message)}};
+$('#cpw').onclick=()=>show('pw');$('#pcancel').onclick=()=>show('main');
+$('#out').onclick=async()=>{try{await rpc('app_logout',{p_token:token})}catch{}store.set('');location.reload()};
+try{me=JSON.parse(store.get())}catch{}
+if(me)enter().catch(e=>{show('login');$('#lerr').textContent=e.message});
 </script></body></html>
